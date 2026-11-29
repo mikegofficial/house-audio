@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Austin Residence — Downstairs Acoustic &amp; WiiM Multi-Room Simulator</title>
+  <meta name="description" content="True-scale CAD acoustic propagation, standing-wave bass room mode, cooking noise clarity, and WiiM multi-zone simulator for Living, Kitchen, Dining, Office, Screened Patio & Courtyard Pool." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-kicker">Sheet A2.0 / E1.0 · True-Scale 1:1 Acoustic Propagation</div>
+      <h1>Downstairs HiFi, Cooking Clarity &amp; Multi-Zone Simulator</h1>
+    </div>
+    <div class="topbar-right">
+      <div class="pill-stat"><span>Active WiiM Units:</span> <strong id="top-wiim-count">1</strong></div>
+      <div class="pill-stat"><span>Est. Audio Budget:</span> <strong id="top-budget">$3,870</strong></div>
+      <button id="theme-toggle" class="theme-btn" type="button">Dark Mode</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT SIDEBAR: SYSTEM & ROOM CONTROLS -->
+    <aside class="panel-stack">
+      <section class="card">
+        <h2 class="card-title">1. Living Room Main Speakers</h2>
+        <div id="speaker-options" class="opt-grid"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">2. Subwoofer &amp; RoomFit™ DSP</h2>
+        <div class="seg-row cols-3" id="sub-mode-row">
+          <button class="seg-btn" data-sub="none" data-active="false">No Sub</button>
+          <button class="seg-btn" data-sub="single" data-active="true">Sub 1 (Bench)</button>
+          <button class="seg-btn" data-sub="dual" data-active="false">Dual (+Sub 2)</button>
+        </div>
+        <div style="margin-top:10px">
+          <label class="toggle-row">
+            <span>
+              <strong>WiiM RoomFit™ EQ (25–300 Hz)</strong>
+              <span class="toggle-sub">Cuts triple 53–57 Hz room boom</span>
+            </span>
+            <input id="chk-roomfit" type="checkbox" class="switch" checked />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <strong>"Quiet Venue" Low-Shelf (+4.5 dB)</strong>
+              <span class="toggle-sub">Fletcher-Munson Tinlicker sub warmth</span>
+            </span>
+            <input id="chk-quiet-shelf" type="checkbox" class="switch" checked />
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">3. Activity &amp; Doors</h2>
+        <div class="seg-row cols-3" id="activity-row">
+          <button class="seg-btn" data-act="quiet" data-active="false">Quiet 68 dB</button>
+          <button class="seg-btn" data-act="cooking" data-active="true">Cooking + Hood</button>
+          <button class="seg-btn" data-act="party" data-active="false">Party 78 dB</button>
+        </div>
+        <div style="margin-top:10px">
+          <label class="toggle-row">
+            <span>
+              <strong>Door 108 Open (12'×10' Courtyard)</strong>
+              <span class="toggle-sub">Audio spill to East Plunge Pool</span>
+            </span>
+            <input id="chk-door108" type="checkbox" class="switch" />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <strong>Door 109 Open (Dining → Patio)</strong>
+              <span class="toggle-sub">Audio spill to Screened Patio</span>
+            </span>
+            <input id="chk-door109" type="checkbox" class="switch" />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <strong>Office Door 101 Open</strong>
+              <span class="toggle-sub">Arched entry bleed into Study</span>
+            </span>
+            <input id="chk-door101" type="checkbox" class="switch" />
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">4. Extra WiiM Multi-Room Zones</h2>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label for="sel-kitchen" style="font-size:12px; font-weight:600;">Kitchen / Dining Fill Zone</label>
+            <select id="sel-kitchen" class="zone-select">
+              <option value="none">None — Living Room mains carry it ($0)</option>
+              <option value="ceiling">2× In-Ceiling + WiiM Amp Pro (~$800)</option>
+              <option value="soundlite">1× WiiM Sound Lite at Dining Transition ($229)</option>
+            </select>
+          </div>
+          <div>
+            <label for="sel-patio" style="font-size:12px; font-weight:600;">Screened Patio &amp; Pool Zone</label>
+            <select id="sel-patio" class="zone-select">
+              <option value="none">None — Door spill only ($0)</option>
+              <option value="patio">Patio Wall Pair (PAT-TV1) + WiiM Amp Pro (~$750)</option>
+              <option value="patio_pool">Patio Pair + Pool Planter Pair + WiiM Amp Pro (~$1,100)</option>
+            </select>
+          </div>
+          <div>
+            <label for="sel-office" style="font-size:12px; font-weight:600;">Downstairs Office Zone (Spotify Family)</label>
+            <select id="sel-office" class="zone-select">
+              <option value="none">None ($0)</option>
+              <option value="sync">2× WiiM Sound Lite — Grouped Party Sync ($458)</option>
+              <option value="indep">2× WiiM Sound Lite — Independent Stream ($458)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE: INTERACTIVE TRUE-SCALE ACOUSTIC FLOORPLAN -->
+    <section class="stage-card">
+      <div class="stage-toolbar">
+        <div class="band-tabs" id="band-tabs">
+          <button class="band-btn" data-band="full" data-active="true">Full Mix (dBA)</button>
+          <button class="band-btn" data-band="sub" data-active="false">Sub-Bass 28–60 Hz (Modes)</button>
+          <button class="band-btn" data-band="mid" data-active="false">Vocals &amp; Mids (300–3k Hz)</button>
+          <button class="band-btn" data-band="high" data-active="false">Highs Dispersion (4–12k Hz)</button>
+        </div>
+        <div style="font-size:11.5px; color:var(--ink-secondary);">
+          Hover anywhere to probe · Click any pin to inspect
+        </div>
+      </div>
+
+      <div id="map-frame" class="map-frame">
+        <div id="blueprint-wrap" class="map-layer"></div>
+        <canvas id="acoustic-canvas" class="map-layer"></canvas>
+        <svg id="overlay-svg" class="map-layer" viewBox="1115 345 1175 875" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="compass-badge">↑ West (TV Wall) · → North (Office/Entry) · ↓ East (Pool)</div>
+        <div id="cursor-probe" class="cursor-probe"></div>
+      </div>
+
+      <div class="legend-bar">
+        <div class="gradient-scale">
+          <span id="legend-min">45 dB</span>
+          <div id="legend-ramp" class="gradient-ramp"></div>
+          <span id="legend-max">84 dB</span>
+        </div>
+        <div id="legend-note" style="font-weight:600; color:var(--ink);"></div>
+      </div>
+
+      <div>
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted);">
+          Quick Jump — Click a Listening Station:
+        </div>
+        <div id="station-chips" class="station-list"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: LIVE ACOUSTIC STATION INSPECTOR & WIIM BOM -->
+    <aside class="panel-stack right-panel">
+      <section class="card" id="station-card">
+        <!-- Populated dynamically by app.js -->
+      </section>
+
+      <section class="card" id="cooking-summary-card">
+        <!-- Live "Can I comfortably enjoy music while cooking & dining?" answer -->
+      </section>
+
+      <section class="card" id="bom-card">
+        <!-- Live WiiM Zone & Hardware Summary -->
+      </section>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
