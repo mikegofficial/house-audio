@@ -1,19 +1,28 @@
 /* ==========================================================================
    Austin Residence — Downstairs Acoustic Propagation & WiiM Multi-Room Engine
-   True-Scale CAD Coordinate Space: 18.0 SVG units = 1'-0"
-   Viewport Crop: viewBox="1115 345 1175 875" (~65.3' N-S x 48.6' W-E)
+   Uses the exact pure-vector SVG sheets from house-floorplan (18.0 units = 1'-0")
    ========================================================================== */
 (function () {
   "use strict";
 
-  const VB = { x: 1115, y: 345, w: 1175, h: 875 };
   const PX_PER_FT = 18.0;
 
-  // Grid resolution for real-time acoustic field rendering (smooth & instant)
-  const GRID_W = 196;
-  const GRID_H = 146;
+  // Acoustic computation domain covering Main Residence + Office + Screened Patio + Pool Courtyard
+  const FIELD_BOX = { x: 1120, y: 365, w: 1150, h: 830 };
+  const GRID_W = 230;
+  const GRID_H = 166;
 
-  // ---- SPEAKER CONFIGURATIONS (Measured Dispersion & Acoustic Profiles) ----
+  // Default camera views (in SVG architectural coordinates)
+  const VIEW_MAIN = { x: 1110, y: 355, w: 1185, h: 805 };
+  const VIEW_ALL  = { x: 120,  y: 260, w: 2220, h: 960 };
+
+  // Offscreen canvas used to synthesize smooth PNG data URL for <image id="audio-field-img">
+  const offCanvas = document.createElement("canvas");
+  offCanvas.width = GRID_W;
+  offCanvas.height = GRID_H;
+  const offCtx = offCanvas.getContext("2d");
+
+  // ---- SPEAKER CONFIGURATIONS ----
   const SPEAKERS = {
     ledge_kef: {
       id: "ledge_kef",
@@ -23,14 +32,13 @@
       altPrice: "$1,200–$2,499",
       lPos: { x: 1750, y: 553 },
       rPos: { x: 1865, y: 553 },
-      aimL: Math.PI / 2 - 0.14, // pointing East (+Y), slight toe-in toward sofa
+      aimL: Math.PI / 2 - 0.14,
       aimR: Math.PI / 2 + 0.14,
-      dispMid: 0.72,  // cos^p off-axis rolloff exponent (lower = wider!)
-      dispHigh: 1.55, // KEF Uni-Q smooth controlled dispersion
-      subRoll: 0,     // 80Hz HPF to sub
+      dispMid: 0.72,
+      dispHigh: 1.55,
+      subRoll: 0,
       maxSpl: 105,
-      bathLeakDb: 0,
-      note: "Balanced sweet spot: keeps Bath 1 wall 100% solid, delivers crisp coaxial vocals to Kitchen Island & Dining."
+      bathLeakDb: 0
     },
     inwall_kef: {
       id: "inwall_kef",
@@ -43,11 +51,10 @@
       aimL: Math.PI / 2,
       aimR: Math.PI / 2,
       dispMid: 0.90,
-      dispHigh: 2.05, // Flush wall mounting narrows far off-axis highs slightly
+      dispHigh: 2.05,
       subRoll: 0,
       maxSpl: 104,
-      bathLeakDb: 11, // Cutting open-back holes into 6.5" Wall 10 leaks into Bath 1!
-      note: "Invisible look, slightly narrower off-axis highs in Kitchen/Dining; requires a decoupled false wall to protect Bath 1."
+      bathLeakDb: 11
     },
     onwall_q4: {
       id: "onwall_q4",
@@ -63,8 +70,7 @@
       dispHigh: 2.15,
       subRoll: -1.5,
       maxSpl: 100,
-      bathLeakDb: 2,
-      note: "Super clean on plaster wall with zero bench depth needed; slightly softer upper-mid projection into Dining Bay."
+      bathLeakDb: 2
     },
     bmr: {
       id: "bmr",
@@ -76,12 +82,11 @@
       rPos: { x: 1870, y: 556 },
       aimL: Math.PI / 2 - 0.08,
       aimR: Math.PI / 2 + 0.08,
-      dispMid: 0.35,  // Legendary ultra-wide horizontal dispersion!
+      dispMid: 0.35,
       dispHigh: 0.65,
       subRoll: 0,
       maxSpl: 104,
-      bathLeakDb: 0,
-      note: "Widest horizontal dispersion in HiFi — Kitchen Island and Curved Dining Bay sound remarkably close to the sofa."
+      bathLeakDb: 0
     },
     homepod: {
       id: "homepod",
@@ -95,10 +100,9 @@
       aimR: Math.PI / 2,
       dispMid: 0.3,
       dispHigh: 1.2,
-      subRoll: -13.5, // Steep rolloff below 48 Hz in 7,800 cu ft open plan!
+      subRoll: -13.5,
       maxSpl: 91,
-      bathLeakDb: 0,
-      note: "360° spread but collapses stereo stage and drops 13+ dB in the 28–48 Hz Tinlicker sub-bass band."
+      bathLeakDb: 0
     }
   };
 
@@ -110,17 +114,15 @@
       kitchenNoiseDb: 42,
       diningNoiseDb: 46,
       patioNoiseDb: 44,
-      officeNoiseDb: 38,
-      desc: "Conversational 68 dB at sofa — tests Fletcher-Munson quiet Tinlicker sub-bass & late-night vibe."
+      officeNoiseDb: 38
     },
     cooking: {
       name: "Cooking & Prep (Range Hood ON)",
       sofaTargetDb: 74,
-      kitchenNoiseDb: 60, // Range hood + pan sizzle ~58-62 dB!
+      kitchenNoiseDb: 60,
       diningNoiseDb: 51,
       patioNoiseDb: 46,
-      officeNoiseDb: 40,
-      desc: "74 dB Living Room + 60 dB Kitchen range hood & sizzle — tests if you can comfortably enjoy music while cooking."
+      officeNoiseDb: 40
     },
     party: {
       name: "Dinner Party / Hosting",
@@ -128,12 +130,11 @@
       kitchenNoiseDb: 62,
       diningNoiseDb: 60,
       patioNoiseDb: 54,
-      officeNoiseDb: 44,
-      desc: "79 dB lively hosting across Living, Kitchen, Curved Dining Bay, and Courtyard Pool."
+      officeNoiseDb: 44
     }
   };
 
-  // ---- PINNED LISTENING STATIONS (Exact SVG coordinates) ----
+  // ---- PINNED LISTENING STATIONS ----
   const STATIONS = [
     {
       id: "sofa",
@@ -195,72 +196,109 @@
       id: "bath1",
       name: "Bath 1 (Acoustic Isolation)",
       short: "Bath 1 Check",
-      x: 1899, y: 477,
+      x: 1899, y: 465,
       zone: "bath1",
       desc: "Directly behind 6.5\" Wall 10 — verifies how well your Rockwool + solid-wall choice blocks bass & voice bleed."
     }
   ];
 
   // ---- ARCHITECTURAL WALL SEGMENTS FOR RAY-CAST ATTENUATION ----
-  // Format: [x1, y1, x2, y2, lossDbClosed, lossDbOpen, tag]
   const WALLS = [
-    // West wall Living/Bath1 shared (Wall 10) + Exterior West
-    [1385, 534, 1962, 534, 24, 24, "bath1_west"],
-    // South Kitchen / Mud Room partition (Wall 15)
+    [1385, 534, 1968, 534, 24, 24, "bath1_west"],
     [1382, 534, 1382, 834, 22, 22, "south_kit"],
-    // Door 109 (Dining -> Screened Patio)
     [1382, 834, 1382, 888, 22, 1.5, "door109"],
-    // Screened Patio East/South screen wall
-    [1382, 888, 1382, 922, 22, 22, "patio_wall"],
-    // East Living wall piers flanking Door 108
-    [1618, 918, 1677, 918, 24, 24, "east_pier_s"],
-    // Door 108 (12'x10' Living -> Pool Courtyard)
+    [1382, 888, 1382, 948, 22, 22, "patio_wall"],
+    [1612, 918, 1677, 918, 24, 24, "east_pier_s"],
     [1677, 918, 1893, 918, 26, 0.8, "door108"],
-    // East pier north of Door 108 + Powder Room wall
     [1893, 918, 1966, 918, 24, 24, "east_pier_n"],
     [1966, 918, 1966, 1075, 24, 24, "powder_s"],
-    // Curved Dining Bay North & East glass perimeter (approximate segments)
-    [1618, 918, 1618, 985, 24, 24, "din_n"],
-    [1618, 985, 1550, 1068, 24, 24, "din_ne"],
-    [1550, 1068, 1435, 1072, 24, 24, "din_e"],
-    [1435, 1072, 1382, 1020, 24, 24, "din_se"],
-    // Living North wall (West half: solid wall to Entry/Bath1/Office)
-    [1962, 534, 1962, 682, 22, 22, "liv_n_w"],
-    // Entry arched glass partition (x=1962, y=682..840 -> partial glass/open archway)
-    [1962, 682, 1962, 840, 6, 6, "entry_arch"],
-    // Living North wall East stub
-    [1962, 840, 1962, 918, 22, 22, "liv_n_e"],
-    // Office South wall (separates Office from Bath 1)
-    [1966, 382, 1966, 534, 24, 24, "off_s"],
-    // Office East wall (Entry hallway side) + Arched Door 101
-    [1966, 649, 1982, 649, 22, 22, "off_e1"],
-    [1982, 649, 2036, 649, 21, 3.0, "door101"],
-    [2036, 649, 2158, 649, 22, 22, "off_e2"],
-    // Bath 1 West & South exterior
-    [1802, 382, 1802, 534, 24, 24, "bath1_s"],
-    // Mud room / Patio divider
-    [1156, 696, 1382, 696, 22, 22, "mud_patio"]
+    [1612, 918, 1612, 1073, 24, 24, "din_n"],
+    [1505, 1074, 1612, 1073, 24, 24, "din_e"],
+    [1379, 948, 1505, 1074, 24, 24, "din_arc"],
+    [1968, 534, 1968, 682, 22, 22, "liv_n_w"],
+    [1968, 682, 1968, 840, 6,  6,  "entry_arch"],
+    [1968, 840, 1968, 918, 22, 22, "liv_n_e"],
+    [1974, 381, 1974, 534, 24, 24, "off_s"],
+    [1968, 624, 1982, 624, 22, 22, "off_e1"],
+    [1982, 624, 2036, 624, 21, 3.0, "door101"],
+    [2036, 624, 2197, 624, 22, 22, "off_e2"],
+    [1805, 381, 1805, 534, 24, 24, "bath1_s"],
+    [1156, 688, 1382, 688, 22, 22, "mud_patio"]
   ];
 
-  // ---- APPLICATION STATE ----
+  // ---- STATE ----
   const state = {
     speaker: "ledge_kef",
-    subMode: "single",       // none | single | dual
+    subMode: "single",
     roomfit: true,
     quietShelf: true,
-    activity: "cooking",     // quiet | cooking | party
+    activity: "cooking",
     door108: false,
     door109: false,
     door101: false,
-    kitchenZone: "none",     // none | ceiling | soundlite
-    patioZone: "none",       // none | patio | patio_pool
-    officeZone: "none",      // none | sync | indep
-    band: "full",            // full | sub | mid | high
+    kitchenZone: "none",
+    patioZone: "none",
+    officeZone: "none",
+    band: "full",
     selectedStation: "island",
-    dark: false
+    opacity: 0.68,
+    showSite: true,
+    showElec: false,
+    showGhost: false,
+    vb: { ...VIEW_MAIN }
   };
 
-  // ---- GEOMETRY HELPERS ----
+  // ---- MOUNT PURE VECTOR LAYERS FROM HOUSE-FLOORPLAN ----
+  function mountVectorLayers() {
+    const data = window.FLOORPLAN_LAYERS;
+    const defsEl = document.getElementById("plan-defs");
+    const audioDefsEl = document.getElementById("audio-defs");
+
+    if (data) {
+      let allDefs = "";
+      ["site", "first", "second", "elec1"].forEach(k => {
+        if (data[k]) {
+          allDefs += data[k].defs;
+          const slot = document.getElementById(`slot-${k}`);
+          if (slot) slot.innerHTML = data[k].body;
+        }
+      });
+      defsEl.innerHTML = allDefs;
+    }
+
+    // Build exact clipPath so the acoustic heatmap fills Main Residence + Screened Patio + Courtyard Pool cleanly
+    // without tinting exterior street / driveway margins
+    const ws = window.WINDOWS_AND_SOLAR_DATA;
+    const polyParts = [];
+    if (ws && ws.clipZones) {
+      ["clip-main-open", "clip-mud-room", "clip-office", "clip-bath-1", "clip-powder", "clip-reading-nook"].forEach(cid => {
+        const pts = ws.clipZones[cid];
+        if (pts) {
+          polyParts.push("M " + pts.map(p => `${p[0]} ${p[1]}`).join(" L ") + " Z");
+        }
+      });
+    }
+    // Add Screened Patio (1156..1382, 688..922) + East Pool Courtyard (1612..1966, 918..1165)
+    polyParts.push("M 1156 688 L 1382 688 L 1382 922 L 1156 922 Z");
+    polyParts.push("M 1612 918 L 1966 918 L 1966 1165 L 1612 1165 Z");
+
+    audioDefsEl.innerHTML = `<clipPath id="clip-audio-footprint"><path d="${polyParts.join(" ")}" /></clipPath>`;
+
+    const imgEl = document.getElementById("audio-field-img");
+    imgEl.setAttribute("x", FIELD_BOX.x);
+    imgEl.setAttribute("y", FIELD_BOX.y);
+    imgEl.setAttribute("width", FIELD_BOX.w);
+    imgEl.setAttribute("height", FIELD_BOX.h);
+  }
+
+  function applyViewBox() {
+    const svg = document.getElementById("plan-svg");
+    svg.setAttribute("viewBox", `${state.vb.x.toFixed(1)} ${state.vb.y.toFixed(1)} ${state.vb.w.toFixed(1)} ${state.vb.h.toFixed(1)}`);
+    const zoomPct = Math.round((VIEW_MAIN.w / state.vb.w) * 100);
+    document.getElementById("zoom-readout").textContent = `${zoomPct}%`;
+  }
+
+  // ---- ACOUSTIC RAY-CAST & ROOM MODE PHYSICS ----
   function segIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
     const rX = bx - ax, rY = by - ay;
     const sX = dx - cx, sY = dy - cy;
@@ -283,148 +321,88 @@
         if (w[6] === "bath1_west" && spkCfg && spkCfg.bathLeakDb) {
           l = Math.max(8, l - spkCfg.bathLeakDb);
         }
-        // Low-frequency sub-bass transmits more readily through walls than highs
         if (isSub) l *= 0.42;
         loss += l;
       }
     }
-    // Cap unrealistic double-corner diffraction spikes
     return Math.min(loss, isSub ? 18 : 34);
   }
 
   function getActiveSources() {
     const spk = SPEAKERS[state.speaker];
     const act = ACTIVITIES[state.activity];
-    // Calibrate source reference SPL (at 1m / 3.28ft) so East Sofa hits act.sofaTargetDb
-    // Sofa is ~13.5 ft from mains -> ~10 dB indoor semi-reverberant drop
     const base1m = act.sofaTargetDb + 10.2;
     const sources = [];
 
-    // Living Room Mains
     if (spk.rPos) {
       sources.push({
         kind: "main", zone: "living", label: "L",
         x: spk.lPos.x, y: spk.lPos.y, aim: spk.aimL,
-        spl1m: base1m - 3.0, // two speakers sum +3 dB
-        dispMid: spk.dispMid, dispHigh: spk.dispHigh,
-        subRoll: spk.subRoll
+        spl1m: base1m - 3.0, dispMid: spk.dispMid, dispHigh: spk.dispHigh, subRoll: spk.subRoll
       });
       sources.push({
         kind: "main", zone: "living", label: "R",
         x: spk.rPos.x, y: spk.rPos.y, aim: spk.aimR,
-        spl1m: base1m - 3.0,
-        dispMid: spk.dispMid, dispHigh: spk.dispHigh,
-        subRoll: spk.subRoll
+        spl1m: base1m - 3.0, dispMid: spk.dispMid, dispHigh: spk.dispHigh, subRoll: spk.subRoll
       });
     } else {
-      // Single HomePod baseline
       sources.push({
         kind: "main", zone: "living", label: "HP",
         x: spk.lPos.x, y: spk.lPos.y, aim: spk.aimL,
-        spl1m: Math.min(base1m, spk.maxSpl - 4),
-        dispMid: spk.dispMid, dispHigh: spk.dispHigh,
-        subRoll: spk.subRoll
+        spl1m: Math.min(base1m, spk.maxSpl - 4), dispMid: spk.dispMid, dispHigh: spk.dispHigh, subRoll: spk.subRoll
       });
     }
 
-    // Living Room Subwoofers (disabled on HomePod baseline unless toggled)
     if (state.speaker !== "homepod" && state.subMode !== "none") {
       const shelfBoost = (state.quietShelf && state.activity === "quiet") ? 4.5 : (state.quietShelf ? 1.8 : 0);
       const subBase = base1m + 2.5 + shelfBoost - (state.subMode === "dual" ? 2.5 : 0);
-      sources.push({
-        kind: "sub", zone: "living", label: "SUB 1",
-        x: 1922, y: 551, aim: Math.PI / 2,
-        spl1m: subBase
-      });
+      sources.push({ kind: "sub", zone: "living", label: "SUB 1", x: 1922, y: 551, aim: Math.PI / 2, spl1m: subBase });
       if (state.subMode === "dual") {
-        sources.push({
-          kind: "sub", zone: "living", label: "SUB 2",
-          x: 1800, y: 814, aim: -Math.PI / 2,
-          spl1m: subBase
-        });
+        sources.push({ kind: "sub", zone: "living", label: "SUB 2", x: 1800, y: 814, aim: -Math.PI / 2, spl1m: subBase });
       }
     }
 
-    // Kitchen / Dining Fill Zone
     if (state.kitchenZone === "ceiling") {
-      // Gently balanced -4 dB below mains so Living Room imaging stays intact
       const fillSpl = base1m - 5.0;
-      sources.push({
-        kind: "fill", zone: "kitchen", label: "K1",
-        x: 1593, y: 729, aim: 0, omni: true, spl1m: fillSpl, dispMid: 0.2, dispHigh: 0.4, subRoll: -7
-      });
-      sources.push({
-        kind: "fill", zone: "kitchen", label: "K2",
-        x: 1593, y: 855, aim: 0, omni: true, spl1m: fillSpl, dispMid: 0.2, dispHigh: 0.4, subRoll: -7
-      });
+      sources.push({ kind: "fill", zone: "kitchen", label: "K1", x: 1593, y: 729, aim: 0, omni: true, spl1m: fillSpl, dispMid: 0.2, dispHigh: 0.4, subRoll: -7 });
+      sources.push({ kind: "fill", zone: "kitchen", label: "K2", x: 1593, y: 855, aim: 0, omni: true, spl1m: fillSpl, dispMid: 0.2, dispHigh: 0.4, subRoll: -7 });
     } else if (state.kitchenZone === "soundlite") {
-      sources.push({
-        kind: "fill", zone: "kitchen", label: "WSL",
-        x: 1593, y: 909, aim: Math.PI * 0.8, omni: true, spl1m: base1m - 3.5, dispMid: 0.3, dispHigh: 0.8, subRoll: -6
-      });
+      sources.push({ kind: "fill", zone: "kitchen", label: "WSL", x: 1593, y: 909, aim: Math.PI * 0.8, omni: true, spl1m: base1m - 3.5, dispMid: 0.3, dispHigh: 0.8, subRoll: -6 });
     }
 
-    // Screened Patio & Pool Zone
     if (state.patioZone === "patio" || state.patioZone === "patio_pool") {
       const patSpl = base1m - 2.5;
-      sources.push({
-        kind: "outdoor", zone: "patio", label: "P1",
-        x: 1238, y: 760, aim: 0, spl1m: patSpl, dispMid: 0.6, dispHigh: 1.2, subRoll: -6
-      });
-      sources.push({
-        kind: "outdoor", zone: "patio", label: "P2",
-        x: 1238, y: 842, aim: 0, spl1m: patSpl, dispMid: 0.6, dispHigh: 1.2, subRoll: -6
-      });
+      sources.push({ kind: "outdoor", zone: "patio", label: "P1", x: 1238, y: 760, aim: 0, spl1m: patSpl, dispMid: 0.6, dispHigh: 1.2, subRoll: -6 });
+      sources.push({ kind: "outdoor", zone: "patio", label: "P2", x: 1238, y: 842, aim: 0, spl1m: patSpl, dispMid: 0.6, dispHigh: 1.2, subRoll: -6 });
     }
     if (state.patioZone === "patio_pool") {
-      sources.push({
-        kind: "outdoor", zone: "pool", label: "POOL",
-        x: 1647, y: 940, aim: 0.5, omni: false, spl1m: base1m - 1.5, dispMid: 0.5, dispHigh: 1.0, subRoll: -5
-      });
+      sources.push({ kind: "outdoor", zone: "pool", label: "POOL", x: 1647, y: 940, aim: 0.5, spl1m: base1m - 1.5, dispMid: 0.5, dispHigh: 1.0, subRoll: -5 });
     }
 
-    // Downstairs Office Zone
     if (state.officeZone === "sync" || state.officeZone === "indep") {
       const offSpl = (state.officeZone === "indep" ? 73 : base1m - 5.5);
-      sources.push({
-        kind: "office", zone: "office", label: state.officeZone === "indep" ? "OFF-L*" : "OFF-L",
-        x: 2061, y: 616, aim: -Math.PI / 2, spl1m: offSpl, dispMid: 0.45, dispHigh: 0.9, subRoll: -5,
-        independent: state.officeZone === "indep"
-      });
-      sources.push({
-        kind: "office", zone: "office", label: state.officeZone === "indep" ? "OFF-R*" : "OFF-R",
-        x: 2142, y: 616, aim: -Math.PI / 2, spl1m: offSpl, dispMid: 0.45, dispHigh: 0.9, subRoll: -5,
-        independent: state.officeZone === "indep"
-      });
+      const pfx = state.officeZone === "indep" ? "OFF*" : "OFF";
+      sources.push({ kind: "office", zone: "office", label: pfx, x: 2061, y: 608, aim: -Math.PI / 2, spl1m: offSpl, dispMid: 0.45, dispHigh: 0.9, subRoll: -5 });
+      sources.push({ kind: "office", zone: "office", label: pfx, x: 2142, y: 608, aim: -Math.PI / 2, spl1m: offSpl, dispMid: 0.45, dispHigh: 0.9, subRoll: -5 });
     }
 
     return sources;
   }
 
-  // ---- EVALUATE ACOUSTIC FIELD AT ANY POINT (x, y) IN SVG COORDS ----
   function evalPoint(px, py, sources) {
     const spkCfg = SPEAKERS[state.speaker];
     let eFull = 0, eSub = 0, eMid = 0, eHigh = 0;
 
-    // 2D Standing-Wave Room Mode Factor inside Living + Kitchen open volume (1385..1962, 534..920)
-    // Modes: W-E (21 ft -> 27/54 Hz), N-S (32 ft -> 35/53 Hz)
     const inOpenPlan = (px >= 1380 && px <= 1970 && py >= 530 && py <= 1075);
     let modalDb = 0;
     if (inOpenPlan) {
-      const uX = (px - 1382) / (1962 - 1382); // 0..1 South->North (32 ft)
-      const uY = (py - 534) / (918 - 534);    // 0..1 West->East (21 ft)
-      // 54 Hz triple-stacked mode (2nd W-E & 3rd N-S) + 27 Hz 1st W-E
+      const uX = (px - 1382) / (1962 - 1382);
+      const uY = (py - 534) / (918 - 534);
       const m54 = Math.cos(2 * Math.PI * uY) * 0.65 + Math.cos(3 * Math.PI * uX) * 0.35;
       const m27 = Math.cos(Math.PI * uY);
-      let rawMode = m54 * 5.8 + m27 * 3.2; // up to +9 dB peaks / -9 dB nulls!
-      if (state.subMode === "dual") {
-        // Opposing Sub 2 at East Sofa cancels odd/even W-E modes dramatically!
-        rawMode *= 0.26;
-      }
-      if (state.roomfit && rawMode > 0) {
-        // RoomFit cuts positive modal peaks cleanly by ~70%, cannot boost deep nulls
-        rawMode *= 0.28;
-      }
+      let rawMode = m54 * 5.8 + m27 * 3.2;
+      if (state.subMode === "dual") rawMode *= 0.26;
+      if (state.roomfit && rawMode > 0) rawMode *= 0.28;
       modalDb = rawMode;
     }
 
@@ -434,16 +412,11 @@
       const dy = py - s.y;
       const distFt = Math.max(2.2, Math.hypot(dx, dy) / PX_PER_FT);
       const isSub = s.kind === "sub";
-
-      // Semi-reverberant indoor distance falloff (~4.2 dB per doubling indoors, 5.5 dB outdoors)
-      const isOut = (px < 1382 && py > 696) || (py > 918 && px > 1620);
+      const isOut = (px < 1382 && py > 688) || (py > 918 && px > 1612);
       const spreadFactor = isOut ? 17.5 : (isSub ? 11.5 : 13.8);
       const distLoss = spreadFactor * Math.log10(distFt / 3.28);
-
-      // Wall attenuation
       const wLoss = wallLoss(s.x, s.y, px, py, isSub, spkCfg);
 
-      // Off-axis directivity (Mid vs High)
       let angLossMid = 0, angLossHigh = 0;
       if (!isSub && !s.omni) {
         const ang = Math.atan2(dy, dx);
@@ -479,23 +452,24 @@
     return { full, sub, mid, high, modalDb, highDrop: Math.max(0, mid - high) };
   }
 
-  // ---- COLORMAP (Warm Acoustic Palette: Deep Slate -> Teal -> Emerald -> Amber -> Terracotta) ----
+  // ---- COLORMAP (Transparent below 46 dB so un-energized zones show clean CAD paper!) ----
   function dbToColor(val, minV, maxV, isSubBand) {
+    if (val < minV - 2) return [0, 0, 0, 0];
     const t = Math.max(0, Math.min(1, (val - minV) / (maxV - minV)));
     const stops = isSubBand
       ? [
-          [0.00, [30, 41, 82, 40]],
-          [0.30, [37, 99, 235, 115]],
-          [0.58, [16, 185, 129, 155]],
-          [0.82, [245, 158, 11, 185]],
-          [1.00, [220, 38, 38, 210]]
+          [0.00, [59, 130, 246, 35]],
+          [0.30, [37, 99, 235, 135]],
+          [0.58, [16, 185, 129, 175]],
+          [0.82, [245, 158, 11, 205]],
+          [1.00, [220, 38, 38, 225]]
         ]
       : [
-          [0.00, [51, 65, 85, 35]],
-          [0.28, [14, 116, 144, 110]],
-          [0.56, [31, 157, 118, 155]],
-          [0.80, [229, 149, 0, 180]],
-          [1.00, [194, 65, 12, 205]]
+          [0.00, [56, 189, 248, 30]],
+          [0.30, [14, 148, 136, 130]],
+          [0.58, [34, 197, 94, 170]],
+          [0.82, [245, 158, 11, 205]],
+          [1.00, [217, 72, 15, 228]]
         ];
     for (let i = 0; i < stops.length - 1; i++) {
       const [t0, c0] = stops[i];
@@ -513,25 +487,17 @@
     return stops[stops.length - 1][1];
   }
 
-  // ---- RENDER HEATMAP CANVAS ----
   function renderHeatmap(sources) {
-    const canvas = document.getElementById("acoustic-canvas");
-    if (canvas.width !== GRID_W || canvas.height !== GRID_H) {
-      canvas.width = GRID_W;
-      canvas.height = GRID_H;
-    }
-    const ctx = canvas.getContext("2d");
-    const img = ctx.createImageData(GRID_W, GRID_H);
+    const img = offCtx.createImageData(GRID_W, GRID_H);
     const data = img.data;
-
     const minV = state.band === "sub" ? 48 : 46;
     const maxV = state.band === "sub" ? 86 : 82;
     const isSub = state.band === "sub";
 
     for (let gy = 0; gy < GRID_H; gy++) {
-      const py = VB.y + ((gy + 0.5) / GRID_H) * VB.h;
+      const py = FIELD_BOX.y + ((gy + 0.5) / GRID_H) * FIELD_BOX.h;
       for (let gx = 0; gx < GRID_W; gx++) {
-        const px = VB.x + ((gx + 0.5) / GRID_W) * VB.w;
+        const px = FIELD_BOX.x + ((gx + 0.5) / GRID_W) * FIELD_BOX.w;
         const res = evalPoint(px, py, sources);
         const val = res[state.band];
         const [r, g, b, a] = dbToColor(val, minV, maxV, isSub);
@@ -542,78 +508,77 @@
         data[idx + 3] = a;
       }
     }
-    ctx.putImageData(img, 0, 0);
+    offCtx.putImageData(img, 0, 0);
+    const imgEl = document.getElementById("audio-field-img");
+    imgEl.setAttribute("href", offCanvas.toDataURL("image/png"));
+    imgEl.style.opacity = String(state.opacity);
 
-    // Update legend
     document.getElementById("legend-min").textContent = `${minV} dB`;
     document.getElementById("legend-max").textContent = `${maxV} dB`;
     document.getElementById("legend-ramp").style.background = isSub
-      ? "linear-gradient(90deg, rgba(30,41,82,0.35), #2563eb, #10b981, #f59e0b, #dc2626)"
-      : "linear-gradient(90deg, rgba(51,65,85,0.35), #0e7490, #1f9d76, #e59500, #c2410c)";
+      ? "linear-gradient(90deg, rgba(59,130,246,0.25), #2563eb, #10b981, #f59e0b, #dc2626)"
+      : "linear-gradient(90deg, rgba(56,189,248,0.25), #0d9488, #22c55e, #f59e0b, #d9480f)";
+
     const notes = {
-      full: "Overall Music Loudness (dBA)",
-      sub: "28–60 Hz Sub-Bass & 54 Hz Standing-Wave Modes (Toggle Sub 2 & RoomFit to watch nulls flatten!)",
-      mid: "300 Hz–3 kHz Vocal & Guitar Clarity",
-      high: "4–12 kHz Treble Dispersion (Compare In-Wall vs. On-Ledge KEF vs. Philharmonic BMR!)"
+      full: "Overall Music Loudness (dBA) — Crisp CAD walls, furniture & room labels sit directly on top of the sound field",
+      sub: "28–60 Hz Sub-Bass & 54 Hz Standing-Wave Modes — Toggle Sub 2 & RoomFit™ to watch room peaks/nulls flatten!",
+      mid: "300 Hz–3 kHz Vocal & Guitar Clarity — Shows voice intelligibility over 60 dB Kitchen range hood noise",
+      high: "4–12 kHz Treble Dispersion — Compare Flush In-Wall vs. On-Ledge KEF vs. Ultra-Wide Philharmonic BMR!"
     };
     document.getElementById("legend-note").textContent = notes[state.band];
   }
 
-  // ---- RENDER SVG OVERLAY (Doors, Speakers, Subs, Station Pins) ----
+  // ---- RENDER VECTOR SPEAKERS, DOORS & CLICKABLE STATION PINS ----
   function renderOverlay(sources) {
-    const svg = document.getElementById("overlay-svg");
+    const g = document.getElementById("slot-audio-overlay");
     const parts = [];
 
-    // Dynamic Door Highlights (Green = Open, Amber/Muted = Closed)
     const doors = [
       { id: "Door 108", x1: 1677, y1: 918, x2: 1893, y2: 918, open: state.door108, lx: 1785, ly: 938 },
-      { id: "Door 109", x1: 1382, y1: 834, x2: 1382, y2: 888, open: state.door109, lx: 1365, ly: 862 },
-      { id: "Door 101", x1: 1982, y1: 649, x2: 2036, y2: 649, open: state.door101, lx: 2009, ly: 670 }
+      { id: "Door 109", x1: 1382, y1: 834, x2: 1382, y2: 888, open: state.door109, lx: 1354, ly: 862 },
+      { id: "Door 101", x1: 1982, y1: 624, x2: 2036, y2: 624, open: state.door101, lx: 2009, ly: 644 }
     ];
     doors.forEach(d => {
-      const col = d.open ? "#16a34a" : "#64748b";
-      const dash = d.open ? "10 8" : "none";
-      parts.push(`<line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${col}" stroke-width="8" stroke-dasharray="${dash}" stroke-linecap="round" opacity="0.9"/>`);
-      parts.push(`<text x="${d.lx}" y="${d.ly}" text-anchor="middle" font-size="16" font-weight="700" fill="${col}">${d.id} ${d.open ? "OPEN" : ""}</text>`);
-    });
-
-    // Speaker & Sub Icons
-    sources.forEach(s => {
-      const fill = s.kind === "sub" ? "#2563eb"
-        : s.kind === "fill" ? "#0d9488"
-        : s.kind === "outdoor" ? "#16a34a"
-        : s.kind === "office" ? "#9333ea"
-        : "#b85d19";
-
-      if (s.kind === "sub") {
-        parts.push(`<rect x="${s.x - 16}" y="${s.y - 16}" width="32" height="32" rx="5" fill="${fill}" stroke="#fff" stroke-width="3"/>`);
-        parts.push(`<text x="${s.x}" y="${s.y - 22}" text-anchor="middle" font-size="16" font-weight="800" fill="${fill}" stroke="#fff" stroke-width="3" paint-order="stroke">${s.label}</text>`);
-      } else {
-        parts.push(`<circle cx="${s.x}" cy="${s.y}" r="14" fill="${fill}" stroke="#fff" stroke-width="3"/>`);
-        parts.push(`<text x="${s.x}" y="${s.y + 5}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">${s.label}</text>`);
+      if (d.open) {
+        parts.push(`<line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="#16a34a" stroke-width="7" stroke-dasharray="10 7" stroke-linecap="round"/>`);
+        parts.push(`<text x="${d.lx}" y="${d.ly}" text-anchor="middle" font-size="14" font-weight="800" fill="#16a34a" stroke="#ffffff" stroke-width="3" paint-order="stroke">${d.id} OPEN</text>`);
       }
     });
 
-    // Clickable Listening Station Pins
+    sources.forEach(s => {
+      const fill = s.kind === "sub" ? "#1d4ed8"
+        : s.kind === "fill" ? "#0d9488"
+        : s.kind === "outdoor" ? "#16a34a"
+        : s.kind === "office" ? "#7c3aed"
+        : "#c2410c";
+
+      if (s.kind === "sub") {
+        parts.push(`<rect x="${s.x - 15}" y="${s.y - 15}" width="30" height="30" rx="5" fill="${fill}" stroke="#ffffff" stroke-width="3"/>`);
+        parts.push(`<text x="${s.x}" y="${s.y - 20}" text-anchor="middle" font-size="13.5" font-weight="800" fill="${fill}" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${s.label}</text>`);
+      } else {
+        parts.push(`<circle cx="${s.x}" cy="${s.y}" r="13" fill="${fill}" stroke="#ffffff" stroke-width="2.8"/>`);
+        parts.push(`<text x="${s.x}" y="${s.y + 4.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">${s.label}</text>`);
+      }
+    });
+
     STATIONS.forEach(st => {
       const active = st.id === state.selectedStation;
-      const r = active ? 18 : 13;
-      const stroke = active ? "#b85d19" : "#1b1917";
-      const fill = active ? "#ffffff" : "rgba(255,255,255,0.92)";
+      const r = active ? 17 : 13;
+      const stroke = active ? "#c2410c" : "#181a1d";
       const res = evalPoint(st.x, st.y, sources);
       const dbTxt = Math.round(res[state.band]);
       parts.push(`
         <g class="st-pin" data-st="${st.id}" style="cursor:pointer">
-          <circle cx="${st.x}" cy="${st.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 4.5 : 2.5}"/>
-          <text x="${st.x}" y="${st.y + 5}" text-anchor="middle" font-size="${active ? 14 : 12}" font-weight="800" fill="#1b1917">${dbTxt}</text>
-          <text x="${st.x}" y="${st.y + r + 17}" text-anchor="middle" font-size="15" font-weight="700" fill="#1b1917" stroke="#ffffff" stroke-width="4" paint-order="stroke">${st.short}</text>
+          <circle cx="${st.x}" cy="${st.y}" r="${r}" fill="#ffffff" stroke="${stroke}" stroke-width="${active ? 4 : 2.2}"/>
+          <text x="${st.x}" y="${st.y + 4.5}" text-anchor="middle" font-size="${active ? 13 : 11.5}" font-weight="800" fill="#181a1d">${dbTxt}</text>
+          <text x="${st.x}" y="${st.y + r + 14}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#181a1d" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${st.short}</text>
         </g>
       `);
     });
 
-    svg.innerHTML = parts.join("");
-    svg.querySelectorAll(".st-pin").forEach(el => {
-      el.addEventListener("click", (e) => {
+    g.innerHTML = parts.join("");
+    g.querySelectorAll(".st-pin").forEach(el => {
+      el.addEventListener("click", e => {
         e.stopPropagation();
         state.selectedStation = el.dataset.st;
         updateAll();
@@ -657,9 +622,9 @@
       : `${res.modalDb.toFixed(1)} dB Mode Dip`;
 
     const extraCallout = (st.id === "bath1" && state.speaker === "inwall_kef")
-      ? `<div class="callout danger"><strong>Bath 1 Isolation Alert:</strong> Cutting flush in-wall speakers directly into 6.5" Wall 10 increases audio leak into Bath 1 by ~11 dB. Frame a decoupled false wall or switch to On-Ledge KEF.</div>`
+      ? `<div class="callout danger"><strong>Bath 1 Isolation Alert:</strong> Cutting flush in-wall speakers directly into 6.5" Wall 10 increases audio leak into Bath 1 by ~11 dB. Frame a decoupled false wall or stick with On-Ledge KEF.</div>`
       : (st.id === "range" && state.activity === "cooking" && snr < 7)
-      ? `<div class="callout"><strong>Range Hood Tip:</strong> At ${Math.round(res.mid)} dB vocals vs. 60 dB hood noise, music is audible as background but loses sparkle. Try <strong>Philharmonic BMR</strong> or toggle <strong>Kitchen Ceiling Fill</strong> to lift clarity by +6 dB without blasting the Living Room.</div>`
+      ? `<div class="callout"><strong>Range Hood Tip:</strong> At ${Math.round(res.mid)} dB vocals vs. 60 dB hood noise, music is background-soft. Try <strong>Philharmonic BMR</strong> or toggle <strong>Kitchen Ceiling Fill</strong> (+6 dB local lift without blasting the sofa).</div>`
       : (st.id === "office" && state.officeZone === "indep")
       ? `<div class="callout emerald"><strong>Spotify Family Win:</strong> Your profile plays Tinlicker on the Office WiiM pair while Kelsey casts her own Spotify profile to the Living Room simultaneously!</div>`
       : "";
@@ -669,8 +634,8 @@
         <span>Station Inspector</span>
         <span class="station-badge ${badgeCls}">${badgeTxt}</span>
       </div>
-      <div style="font-size:15px; font-weight:700;">${st.name}</div>
-      <div style="font-size:12px; color:var(--ink-secondary); margin-top:2px;">${st.desc}</div>
+      <div style="font-size:14.5px; font-weight:700;">${st.name}</div>
+      <div style="font-size:11.5px; color:var(--ink-secondary); margin-top:2px;">${st.desc}</div>
       <div class="metric-grid">
         <div class="metric-box">
           <div class="metric-lbl">Overall Level</div>
@@ -695,7 +660,6 @@
       ${extraCallout}
     `;
 
-    // Live Cooking & Entertaining Verdict Card
     const rIsland = evalPoint(1516, 722, sources);
     const rRange  = evalPoint(1413, 733, sources);
     const rDining = evalPoint(1481, 988, sources);
@@ -703,7 +667,7 @@
     const rPatio  = evalPoint(1271, 844, sources);
 
     const scoreBar = (label, db, target, note) => {
-      const pct = Math.max(12, Math.min(100, Math.round(((db - 44) / 36) * 100)));
+      const pct = Math.max(10, Math.min(100, Math.round(((db - 44) / 36) * 100)));
       const col = db >= target ? "var(--emerald)" : db >= target - 5 ? "var(--amber)" : "var(--danger)";
       return `
         <div class="meter-row">
@@ -719,20 +683,19 @@
     const cookAnswer = (rIsland.mid - act.kitchenNoiseDb >= 7 && rDining.full >= 64)
       ? "Yes — you can comfortably enjoy crisp, full music while cooking at the island and dining without adding Kitchen speakers."
       : (state.activity === "cooking" && state.kitchenZone === "none")
-      ? "At the Island Sink it's enjoyable, but under a 60 dB range hood you'll lose vocal detail unless you raise Living Room volume or add gentle Kitchen ceiling fill."
-      : "Great open-plan coverage across Kitchen & Dining — toggle Door 108 or Patio Zone to carry the vibe outdoors.";
+      ? "At the Island Sink it's enjoyable, though right under a 60 dB range hood vocal sparkle softens unless you nudge Living Room volume up or add gentle Kitchen ceiling fill."
+      : "Rich open-plan coverage across Kitchen & Dining — toggle Door 108 or Patio Zone to carry the vibe outdoors.";
 
     document.getElementById("cooking-summary-card").innerHTML = `
       <div class="card-title"><span>Cooking, Dining &amp; Outdoor Vibe</span></div>
-      <div style="font-size:12px; color:var(--ink); margin-bottom:8px;">${cookAnswer}</div>
-      ${scoreBar("Island Sink", rIsland.full, 66, rIsland.highDrop < 4 ? "Crisp highs" : "Slight warm tilt")}
+      <div style="font-size:11.5px; color:var(--ink); margin-bottom:7px;">${cookAnswer}</div>
+      ${scoreBar("Island Sink", rIsland.full, 66, rIsland.highDrop < 4 ? "Crisp highs" : "Warm tilt")}
       ${scoreBar("Range / Hood", rRange.full, 66, `SNR ${(rRange.mid - act.kitchenNoiseDb) >= 0 ? '+' : ''}${(rRange.mid - act.kitchenNoiseDb).toFixed(0)} dB`)}
-      ${scoreBar("Dining Bay", rDining.full, 64, state.subMode === "dual" ? "Even sub-bass" : "Warm open fill")}
-      ${scoreBar("Plunge Pool", rPool.full, 60, state.patioZone === "patio_pool" ? "Dedicated pool spk" : state.door108 ? "Door 108 spill" : "Door 108 closed")}
-      ${scoreBar("Screened Patio", rPatio.full, 60, state.patioZone !== "none" ? "PAT-TV1 synced" : state.door109 ? "Door 109 spill" : "Door 109 closed")}
+      ${scoreBar("Dining Bay", rDining.full, 64, state.subMode === "dual" ? "Even sub-bass" : "Open fill")}
+      ${scoreBar("Plunge Pool", rPool.full, 60, state.patioZone === "patio_pool" ? "Pool speaker" : state.door108 ? "Door 108 spill" : "Door closed")}
+      ${scoreBar("Screened Patio", rPatio.full, 60, state.patioZone !== "none" ? "PAT-TV1 synced" : state.door109 ? "Door 109 spill" : "Door closed")}
     `;
 
-    // Live WiiM Hardware & Budget Tally
     const spk = SPEAKERS[state.speaker];
     const items = [];
     let wiimCount = 0;
@@ -774,12 +737,12 @@
       ${items.map(([k, v]) => `<div class="bom-row"><span>${k}</span><span style="font-family:var(--font-mono)">$${v.toLocaleString()}</span></div>`).join("")}
       <div class="bom-total"><span>Estimated Total</span><strong>$${total.toLocaleString()}</strong></div>
       <div style="font-size:11px; color:var(--ink-muted); margin-top:6px;">
-        All WiiM zones stream native <strong>Spotify Family Lossless (24-bit/44.1 kHz FLAC)</strong> with sample-accurate multi-room grouping or independent room streams.
+        Streams native <strong>Spotify Family Lossless (24-bit/44.1 kHz FLAC)</strong> with 1-tap room grouping or independent room streams.
       </div>
     `;
   }
 
-  // ---- UI CONTROLS & INITIALIZATION ----
+  // ---- CONTROLS, PAN/ZOOM & THEME ----
   function renderControls() {
     document.getElementById("speaker-options").innerHTML = Object.values(SPEAKERS).map(s => `
       <button class="opt-btn" data-spk="${s.id}" data-active="${state.speaker === s.id}">
@@ -816,6 +779,15 @@
     document.querySelectorAll(".station-chip").forEach(b => {
       b.dataset.active = String(b.dataset.st === state.selectedStation);
     });
+  }
+
+  function svgPointFromClient(clientX, clientY) {
+    const svg = document.getElementById("plan-svg");
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 1600, y: 750 };
   }
 
   function wireEvents() {
@@ -863,56 +835,121 @@
     bindSel("sel-patio", "patioZone");
     bindSel("sel-office", "officeZone");
 
-    // Live cursor acoustic probe
+    // Heatmap opacity slider
+    const opSlider = document.getElementById("opacity-slider");
+    const opVal = document.getElementById("opacity-val");
+    opSlider.addEventListener("input", () => {
+      state.opacity = Number(opSlider.value) / 100;
+      opVal.textContent = `${opSlider.value}%`;
+      document.getElementById("audio-field-img").style.opacity = String(state.opacity);
+      document.getElementById("slot-first").classList.toggle("audio-under", state.opacity > 0.05);
+    });
+
+    // Vector Theme Picker (Paper / White / Blueprint / Dark)
+    document.querySelectorAll(".theme-swatch").forEach(sw => {
+      sw.addEventListener("click", () => {
+        document.documentElement.setAttribute("data-theme", sw.dataset.theme);
+        document.querySelectorAll(".theme-swatch").forEach(b => b.classList.toggle("active", b === sw));
+      });
+    });
+
+    // Bottom Dock: Zoom & Layer Toggles
+    const zoomBy = factor => {
+      const cx = state.vb.x + state.vb.w / 2;
+      const cy = state.vb.y + state.vb.h / 2;
+      state.vb.w = Math.max(360, Math.min(2800, state.vb.w * factor));
+      state.vb.h = state.vb.w * (VIEW_MAIN.h / VIEW_MAIN.w);
+      state.vb.x = cx - state.vb.w / 2;
+      state.vb.y = cy - state.vb.h / 2;
+      applyViewBox();
+    };
+    document.getElementById("btn-zoom-in").addEventListener("click", () => zoomBy(0.8));
+    document.getElementById("btn-zoom-out").addEventListener("click", () => zoomBy(1.25));
+    document.getElementById("btn-fit-main").addEventListener("click", () => { state.vb = { ...VIEW_MAIN }; applyViewBox(); });
+    document.getElementById("btn-fit-all").addEventListener("click", () => { state.vb = { ...VIEW_ALL }; applyViewBox(); });
+
+    const toggleLayer = (btnId, slotId) => {
+      const btn = document.getElementById(btnId);
+      const slot = document.getElementById(slotId);
+      btn.addEventListener("click", () => {
+        const on = !slot.classList.contains("visible");
+        slot.classList.toggle("visible", on);
+        btn.classList.toggle("active", on);
+      });
+    };
+    toggleLayer("btn-layer-site", "slot-site");
+    toggleLayer("btn-layer-elec", "slot-elec1");
+    toggleLayer("btn-layer-ghost", "slot-second");
+
+    // Pan & Scroll-Wheel Zoom on Map Frame + Live Acoustic Cursor Probe
     const frame = document.getElementById("map-frame");
     const probe = document.getElementById("cursor-probe");
-    frame.addEventListener("mousemove", e => {
+    let dragging = false;
+    let startClient = null;
+    let startVb = null;
+
+    frame.addEventListener("mousedown", e => {
+      if (e.target.closest(".bottom-dock") || e.target.closest(".st-pin")) return;
+      dragging = true;
+      frame.classList.add("panning");
+      startClient = { x: e.clientX, y: e.clientY };
+      startVb = { ...state.vb };
+    });
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
       const rect = frame.getBoundingClientRect();
-      const fx = (e.clientX - rect.left) / rect.width;
-      const fy = (e.clientY - rect.top) / rect.height;
-      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
-      const sx = VB.x + fx * VB.w;
-      const sy = VB.y + fy * VB.h;
-      const res = evalPoint(sx, sy, cachedSources);
+      const dx = ((e.clientX - startClient.x) / rect.width) * startVb.w;
+      const dy = ((e.clientY - startClient.y) / rect.height) * startVb.h;
+      state.vb.x = startVb.x - dx;
+      state.vb.y = startVb.y - dy;
+      applyViewBox();
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+      frame.classList.remove("panning");
+    });
+
+    frame.addEventListener("wheel", e => {
+      e.preventDefault();
+      const p = svgPointFromClient(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 0.86 : 1.16;
+      const nw = Math.max(360, Math.min(2800, state.vb.w * factor));
+      const nh = nw * (VIEW_MAIN.h / VIEW_MAIN.w);
+      const rx = (p.x - state.vb.x) / state.vb.w;
+      const ry = (p.y - state.vb.y) / state.vb.h;
+      state.vb.w = nw;
+      state.vb.h = nh;
+      state.vb.x = p.x - rx * nw;
+      state.vb.y = p.y - ry * nh;
+      applyViewBox();
+    }, { passive: false });
+
+    frame.addEventListener("mousemove", e => {
+      if (dragging || e.target.closest(".bottom-dock")) {
+        probe.style.display = "none";
+        return;
+      }
+      const p = svgPointFromClient(e.clientX, e.clientY);
+      if (p.x < FIELD_BOX.x || p.x > FIELD_BOX.x + FIELD_BOX.w || p.y < FIELD_BOX.y || p.y > FIELD_BOX.y + FIELD_BOX.h) {
+        probe.style.display = "none";
+        return;
+      }
+      const res = evalPoint(p.x, p.y, cachedSources);
+      const rect = frame.getBoundingClientRect();
       probe.style.display = "block";
-      const leftPx = Math.min(rect.width - 175, Math.max(8, e.clientX - rect.left + 14));
-      const topPx = Math.max(8, e.clientY - rect.top - 48);
-      probe.style.left = `${leftPx}px`;
-      probe.style.top = `${topPx}px`;
+      probe.style.left = `${Math.min(rect.width - 180, Math.max(8, e.clientX - rect.left + 14))}px`;
+      probe.style.top = `${Math.max(8, e.clientY - rect.top - 48)}px`;
       probe.innerHTML = `
         <div><span class="probe-db">${res.full.toFixed(1)} dB</span> Full · <strong>${res.sub.toFixed(1)} dB</strong> Sub</div>
-        <div style="opacity:0.82">Mid ${res.mid.toFixed(0)} dB · High -${res.highDrop.toFixed(1)} dB</div>
+        <div style="opacity:0.84">Mid ${res.mid.toFixed(0)} dB · High -${res.highDrop.toFixed(1)} dB</div>
       `;
     });
     frame.addEventListener("mouseleave", () => { probe.style.display = "none"; });
-
-    // Theme toggle
-    document.getElementById("theme-toggle").addEventListener("click", () => {
-      state.dark = !state.dark;
-      document.documentElement.classList.toggle("dark", state.dark);
-      document.getElementById("theme-toggle").textContent = state.dark ? "Light Mode" : "Dark Mode";
-    });
   }
 
-  // Load exact first.svg architectural blueprint cropped to Main Residence + Pool + Patio
-  fetch("layers/first.svg")
-    .then(r => r.text())
-    .then(svgText => {
-      const wrap = document.getElementById("blueprint-wrap");
-      wrap.innerHTML = svgText;
-      const svgEl = wrap.querySelector("svg");
-      if (svgEl) {
-        svgEl.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
-        svgEl.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      }
-      renderControls();
-      wireEvents();
-      updateAll();
-    })
-    .catch(err => {
-      console.error("Failed to load layers/first.svg", err);
-      renderControls();
-      wireEvents();
-      updateAll();
-    });
+  mountVectorLayers();
+  applyViewBox();
+  renderControls();
+  wireEvents();
+  updateAll();
 })();

@@ -1,27 +1,32 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Austin Residence — Downstairs Acoustic &amp; WiiM Multi-Room Simulator</title>
-  <meta name="description" content="True-scale CAD acoustic propagation, standing-wave bass room mode, cooking noise clarity, and WiiM multi-zone simulator for Living, Kitchen, Dining, Office, Screened Patio & Courtyard Pool." />
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="description" content="True-scale pure-vector CAD floorplan (A2.0 + A1.0 + E1.0) with live acoustic propagation, standing-wave room modes, cooking range-hood clarity, and WiiM multi-zone simulation." />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-kicker">Sheet A2.0 / E1.0 · True-Scale 1:1 Acoustic Propagation</div>
+      <div class="brand-kicker">Sheets A2.0 · A1.0 · E1.0 — Pure Vector CAD + Live Acoustic Physics</div>
       <h1>Downstairs HiFi, Cooking Clarity &amp; Multi-Zone Simulator</h1>
     </div>
     <div class="topbar-right">
-      <div class="pill-stat"><span>Active WiiM Units:</span> <strong id="top-wiim-count">1</strong></div>
-      <div class="pill-stat"><span>Est. Audio Budget:</span> <strong id="top-budget">$3,870</strong></div>
-      <button id="theme-toggle" class="theme-btn" type="button">Dark Mode</button>
+      <div class="pill-stat"><span>Active WiiM Nodes:</span> <strong id="top-wiim-count">1</strong></div>
+      <div class="pill-stat"><span>Est. Audio Budget:</span> <strong id="top-budget">$3,998</strong></div>
+      <div class="theme-picker" role="group" aria-label="Vector Display Theme">
+        <button class="theme-swatch swatch-paper active" data-theme="paper" title="Drafting Paper Theme"></button>
+        <button class="theme-swatch swatch-white" data-theme="white" title="Studio White Theme"></button>
+        <button class="theme-swatch swatch-blueprint" data-theme="blueprint" title="Architectural Blueprint Theme"></button>
+        <button class="theme-swatch swatch-dark" data-theme="dark" title="Dark CAD Studio Theme"></button>
+      </div>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- LEFT SIDEBAR: SYSTEM & ROOM CONTROLS -->
+    <!-- LEFT SIDEBAR: SPEAKER, SUB, DOOR & WIIM ZONE CONTROLS -->
     <aside class="panel-stack">
       <section class="card">
         <h2 class="card-title">1. Living Room Main Speakers</h2>
@@ -35,7 +40,7 @@
           <button class="seg-btn" data-sub="single" data-active="true">Sub 1 (Bench)</button>
           <button class="seg-btn" data-sub="dual" data-active="false">Dual (+Sub 2)</button>
         </div>
-        <div style="margin-top:10px">
+        <div style="margin-top:8px">
           <label class="toggle-row">
             <span>
               <strong>WiiM RoomFit™ EQ (25–300 Hz)</strong>
@@ -58,27 +63,27 @@
         <div class="seg-row cols-3" id="activity-row">
           <button class="seg-btn" data-act="quiet" data-active="false">Quiet 68 dB</button>
           <button class="seg-btn" data-act="cooking" data-active="true">Cooking + Hood</button>
-          <button class="seg-btn" data-act="party" data-active="false">Party 78 dB</button>
+          <button class="seg-btn" data-act="party" data-active="false">Party 79 dB</button>
         </div>
-        <div style="margin-top:10px">
+        <div style="margin-top:8px">
           <label class="toggle-row">
             <span>
               <strong>Door 108 Open (12'×10' Courtyard)</strong>
-              <span class="toggle-sub">Audio spill to East Plunge Pool</span>
+              <span class="toggle-sub">Spills sound out to East Plunge Pool</span>
             </span>
             <input id="chk-door108" type="checkbox" class="switch" />
           </label>
           <label class="toggle-row">
             <span>
               <strong>Door 109 Open (Dining → Patio)</strong>
-              <span class="toggle-sub">Audio spill to Screened Patio</span>
+              <span class="toggle-sub">Spills sound into Screened Patio</span>
             </span>
             <input id="chk-door109" type="checkbox" class="switch" />
           </label>
           <label class="toggle-row">
             <span>
-              <strong>Office Door 101 Open</strong>
-              <span class="toggle-sub">Arched entry bleed into Study</span>
+              <strong>Office Arched Door 101 Open</strong>
+              <span class="toggle-sub">Entry archway bleed into Study</span>
             </span>
             <input id="chk-door101" type="checkbox" class="switch" />
           </label>
@@ -87,9 +92,9 @@
 
       <section class="card">
         <h2 class="card-title">4. Extra WiiM Multi-Room Zones</h2>
-        <div style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; flex-direction:column; gap:8px;">
           <div>
-            <label for="sel-kitchen" style="font-size:12px; font-weight:600;">Kitchen / Dining Fill Zone</label>
+            <label for="sel-kitchen" style="font-size:11.5px; font-weight:600;">Kitchen / Dining Fill Zone</label>
             <select id="sel-kitchen" class="zone-select">
               <option value="none">None — Living Room mains carry it ($0)</option>
               <option value="ceiling">2× In-Ceiling + WiiM Amp Pro (~$800)</option>
@@ -97,15 +102,15 @@
             </select>
           </div>
           <div>
-            <label for="sel-patio" style="font-size:12px; font-weight:600;">Screened Patio &amp; Pool Zone</label>
+            <label for="sel-patio" style="font-size:11.5px; font-weight:600;">Screened Patio &amp; Pool Zone</label>
             <select id="sel-patio" class="zone-select">
               <option value="none">None — Door spill only ($0)</option>
               <option value="patio">Patio Wall Pair (PAT-TV1) + WiiM Amp Pro (~$750)</option>
-              <option value="patio_pool">Patio Pair + Pool Planter Pair + WiiM Amp Pro (~$1,100)</option>
+              <option value="patio_pool">Patio Pair + Pool Planter + WiiM Amp Pro (~$1,100)</option>
             </select>
           </div>
           <div>
-            <label for="sel-office" style="font-size:12px; font-weight:600;">Downstairs Office Zone (Spotify Family)</label>
+            <label for="sel-office" style="font-size:11.5px; font-weight:600;">Downstairs Office Zone (Spotify Family)</label>
             <select id="sel-office" class="zone-select">
               <option value="none">None ($0)</option>
               <option value="sync">2× WiiM Sound Lite — Grouped Party Sync ($458)</option>
@@ -116,7 +121,7 @@
       </section>
     </aside>
 
-    <!-- CENTER STAGE: INTERACTIVE TRUE-SCALE ACOUSTIC FLOORPLAN -->
+    <!-- CENTER STAGE: PURE VECTOR FLOORPLAN (FROM HOUSE-FLOORPLAN) + ACOUSTIC LAYER -->
     <section class="stage-card">
       <div class="stage-toolbar">
         <div class="band-tabs" id="band-tabs">
@@ -126,30 +131,80 @@
           <button class="band-btn" data-band="high" data-active="false">Highs Dispersion (4–12k Hz)</button>
         </div>
         <div style="font-size:11.5px; color:var(--ink-secondary);">
-          Hover anywhere to probe · Click any pin to inspect
+          Drag to pan · Scroll to zoom · Click any pin to inspect
         </div>
       </div>
 
       <div id="map-frame" class="map-frame">
-        <div id="blueprint-wrap" class="map-layer"></div>
-        <canvas id="acoustic-canvas" class="map-layer"></canvas>
-        <svg id="overlay-svg" class="map-layer" viewBox="1115 345 1175 875" preserveAspectRatio="xMidYMid meet"></svg>
-        <div class="compass-badge">↑ West (TV Wall) · → North (Office/Entry) · ↓ East (Pool)</div>
+        <svg id="plan-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+          <defs id="plan-defs"></defs>
+          <defs id="audio-defs"></defs>
+          <!-- Exact Vector Layer Stack:
+               1. Site Plan Underlay (Pool, Courtyard, Pecan Trees)
+               2. Live Acoustic Propagation Heatmap (clipped cleanly to rooms + patio + courtyard)
+               3. Crisp First Floor CAD Plan (A2.0 walls, doors, furniture, room titles ON TOP!)
+               4. Optional 2nd Floor Ghost (A2.1) & 1st Floor Electrical (E1.0)
+               5. Speakers, Subwoofers, Interactive Doors & Station Pins -->
+          <g id="world-root">
+            <g id="slot-site" class="plan-layer mode-underlay visible"></g>
+            <g id="slot-audio" clip-path="url(#clip-audio-footprint)">
+              <image id="audio-field-img" x="1080" y="340" width="1210" height="870" preserveAspectRatio="none" style="opacity:0.68;" />
+            </g>
+            <g id="slot-first" class="plan-layer visible audio-under"></g>
+            <g id="slot-second" class="plan-layer mode-ghost"></g>
+            <g id="slot-elec1" class="plan-layer mode-elec-overlay"></g>
+            <g id="slot-audio-overlay"></g>
+          </g>
+        </svg>
+
+        <!-- True North Compass Badge (matches house-floorplan) -->
+        <div class="compass-badge" title="True North points right (+10° clockwise): Courtyard = East, Entry = North, ADU = South, Pecan Trees = West">
+          <svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.45" />
+            <g transform="rotate(100 18 18)">
+              <polygon points="18,4 22.5,21 18,17.5 13.5,21" fill="currentColor" />
+            </g>
+            <text x="31" y="22.5" font-size="7.5" font-weight="800" font-family="monospace" fill="currentColor" text-anchor="middle">N</text>
+          </svg>
+          <div class="compass-meta">
+            <span class="compass-sheet">A2.0 · FIRST FLOOR + POOL</span>
+            <span class="compass-scale">1/4" = 1'-0" · PURE VECTOR</span>
+          </div>
+        </div>
+
+        <!-- Bottom CAD Zoom & Layer Dock -->
+        <div class="bottom-dock" role="toolbar" aria-label="Floorplan & Layer Controls">
+          <button id="btn-zoom-out" class="dock-btn" type="button" title="Zoom Out">−</button>
+          <span id="zoom-readout" style="font-family:var(--font-mono); font-size:11px; min-width:38px; text-align:center;">100%</span>
+          <button id="btn-zoom-in" class="dock-btn" type="button" title="Zoom In">+</button>
+          <button id="btn-fit-main" class="dock-btn" type="button" title="Zoom to Downstairs Living/Kitchen/Pool">Fit Living</button>
+          <button id="btn-fit-all" class="dock-btn" type="button" title="Zoom to Full Lot incl. Garage & ADU">Full Lot</button>
+          <div class="dock-sep"></div>
+          <button id="btn-layer-site" class="dock-btn active" type="button" title="Toggle Site Plan & Pool Underlay (A1.0)">Site &amp; Pool</button>
+          <button id="btn-layer-elec" class="dock-btn" type="button" title="Toggle First Floor Electrical Overlay (E1.0)">Electrical (E1.0)</button>
+          <button id="btn-layer-ghost" class="dock-btn" type="button" title="Toggle 2nd Floor Ghost Overlay (A2.1)">2nd Fl Ghost</button>
+        </div>
+
         <div id="cursor-probe" class="cursor-probe"></div>
       </div>
 
       <div class="legend-bar">
         <div class="gradient-scale">
-          <span id="legend-min">45 dB</span>
+          <span id="legend-min">46 dB</span>
           <div id="legend-ramp" class="gradient-ramp"></div>
           <span id="legend-max">84 dB</span>
         </div>
-        <div id="legend-note" style="font-weight:600; color:var(--ink);"></div>
+        <label class="opacity-ctrl">
+          <span>Heatmap Intensity</span>
+          <input id="opacity-slider" type="range" min="0" max="95" value="68" />
+          <span id="opacity-val" style="font-family:var(--font-mono); min-width:30px;">68%</span>
+        </label>
       </div>
+      <div id="legend-note" style="font-size:11.5px; font-weight:600; color:var(--ink);"></div>
 
       <div>
-        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted);">
-          Quick Jump — Click a Listening Station:
+        <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted);">
+          Quick Jump — Click Any Listening Station:
         </div>
         <div id="station-chips" class="station-list"></div>
       </div>
@@ -157,20 +212,16 @@
 
     <!-- RIGHT SIDEBAR: LIVE ACOUSTIC STATION INSPECTOR & WIIM BOM -->
     <aside class="panel-stack right-panel">
-      <section class="card" id="station-card">
-        <!-- Populated dynamically by app.js -->
-      </section>
-
-      <section class="card" id="cooking-summary-card">
-        <!-- Live "Can I comfortably enjoy music while cooking & dining?" answer -->
-      </section>
-
-      <section class="card" id="bom-card">
-        <!-- Live WiiM Zone & Hardware Summary -->
-      </section>
+      <section class="card" id="station-card"></section>
+      <section class="card" id="cooking-summary-card"></section>
+      <section class="card" id="bom-card"></section>
     </aside>
   </main>
 
-  <script src="app.js"></script>
+  <!-- Exact Pure-Vector SVG Layer Bundles from house-floorplan (zero CORS/fetch issues!) -->
+  <script src="layers/plan-data.js?v=2"></script>
+  <script src="layers/elec-inventory.js?v=2"></script>
+  <script src="layers/windows-data.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
